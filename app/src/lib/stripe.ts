@@ -1,8 +1,22 @@
 import Stripe from 'stripe';
 
-export const stripe = new Stripe(process.env.STRIPE_SECRET_KEY || '', {
-  apiVersion: '2026-02-25.clover',
-  typescript: true,
+// Created on first use: constructing Stripe with an empty key throws, which used to
+// fail `next build` (page-data collection imports this module) whenever
+// STRIPE_SECRET_KEY was absent from the build environment.
+let client: Stripe | null = null;
+
+export function getStripe(): Stripe {
+  if (!client) {
+    const key = process.env.STRIPE_SECRET_KEY;
+    if (!key) throw new Error('STRIPE_SECRET_KEY is not set');
+    client = new Stripe(key, { apiVersion: '2026-02-25.clover', typescript: true });
+  }
+  return client;
+}
+
+/** Same `stripe.x.y()` API as before, backed by the lazily created client. */
+export const stripe = new Proxy({} as Stripe, {
+  get: (_target, prop) => Reflect.get(getStripe(), prop),
 });
 
 export const PLANS = {
